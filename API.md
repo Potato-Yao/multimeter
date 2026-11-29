@@ -183,8 +183,7 @@ After successful authentication:
         "available": true
       },
       "nvml": {
-        "available": false,
-        "reason": "no_supported_gpu"
+        "available": true
       },
       "cpu_power": {
         "available": true
