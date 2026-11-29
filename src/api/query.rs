@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::model::{HardwareSnapshot, InfoSection};
+use crate::model::{HardwareSnapshot, InfoSection, MachineInfo};
 
 use super::protocol::ProviderCapabilities;
 use super::source::{InfoSource, ProviderError};
@@ -20,6 +20,10 @@ impl QueryService {
 
     pub fn capabilities(&self) -> ProviderCapabilities {
         self.source.capabilities()
+    }
+
+    pub fn machine_info(&self) -> MachineInfo {
+        self.source.machine_info()
     }
 
     pub fn snapshot(&self, sections: &[InfoSection]) -> Result<HardwareSnapshot, ProviderError> {

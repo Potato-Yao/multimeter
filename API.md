@@ -157,6 +157,27 @@ After successful authentication:
     "cpu_test": {
       "state": "idle"
     },
+    "gpu_test": {
+      "state": "idle"
+    },
+    "machine": {
+      "cpu": {
+        "model": "Intel(R) Core(TM) Ultra 9 185H",
+        "physical_cores": 16,
+        "logical_cores": 22
+      },
+      "gpus": [
+        "NVIDIA GeForce RTX 4060 Laptop GPU"
+      ],
+      "memory_total_bytes": 33016619008,
+      "system": {
+        "name": "CachyOS Linux",
+        "version": "rolling",
+        "long_version": "Linux (CachyOS Linux rolling)",
+        "architecture": "x86_64"
+      },
+      "has_dxcompiler_dll": false
+    },
     "providers": {
       "sysinfo": {
         "available": true
@@ -183,6 +204,36 @@ After successful authentication:
 
 Provider unavailability is reported as a capability and does not prevent the
 session from starting.
+
+### Machine information
+
+`machine` contains static information collected once when Multimeter starts. It
+is sent only in `session.ready` and is not repeated by `info.query`,
+`info.snapshot`, or any seeking event. Reconnecting with the same token starts a
+new session and receives the same values again.
+
+- `cpu.model` is the `sysinfo` CPU brand, falling back to its name. Whitespace
+  is normalized. `physical_cores` and `logical_cores` are omitted when
+  unavailable.
+- `gpus` lists NVIDIA GPU names reported by NVML in index order. It is empty
+  when NVML is unavailable or no NVIDIA GPU is present. Non-NVIDIA adapters are
+  not included in this field.
+- `memory_total_bytes` is the total RAM reported by `sysinfo`. It is omitted
+  when unavailable.
+- `system.name`, `system.version`, `system.long_version`, and
+  `system.architecture` are the `sysinfo` operating-system fields. Optional
+  fields are omitted when the platform does not provide them; `long_version`
+  may be a more descriptive display name than `name`.
+- `has_dxcompiler_dll` is a Windows-only presence check. It is `true` when
+  `dxcompiler.dll` exists in the executable directory, the current directory,
+  `%SystemRoot%\System32`, `%SystemRoot%`, or a `PATH` directory. It is `false`
+  on other platforms. The DLL is not loaded or validated, and the flag does not
+  control GPU test availability: static-DXC builds and the FXC fallback do not
+  depend on it.
+
+Unavailable optional fields are omitted rather than reported as zero. The
+`machine` object itself is always present in `session.ready`, even when
+`sysinfo` is unavailable.
 
 ## Commands
 

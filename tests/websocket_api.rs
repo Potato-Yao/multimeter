@@ -5,8 +5,8 @@ use futures_util::SinkExt;
 use futures_util::StreamExt;
 use multimeter::api::{
     ApiBootstrap, ApiOptions, ApiServer, BatteryInfo, CpuInfo, GpuInfo, HardwareSnapshot,
-    InfoSection, InfoSource, MemoryInfo, ProcessInfo, ProviderCapabilities, ProviderError,
-    ProviderStatus,
+    InfoSection, InfoSource, MachineCpuInfo, MachineInfo, MachineSystemInfo, MemoryInfo,
+    ProcessInfo, ProviderCapabilities, ProviderError, ProviderStatus,
 };
 use serde_json::Value;
 use serde_json::json;
@@ -27,6 +27,25 @@ impl InfoSource for FakeInfoSource {
             nvml: ProviderStatus::available(),
             cpu_power: ProviderStatus::available(),
             battery: ProviderStatus::available(),
+        }
+    }
+
+    fn machine_info(&self) -> MachineInfo {
+        MachineInfo {
+            cpu: MachineCpuInfo {
+                model: Some("Example CPU".to_owned()),
+                physical_cores: Some(4),
+                logical_cores: Some(8),
+            },
+            gpus: vec!["Example GPU".to_owned()],
+            memory_total_bytes: Some(16 * 1024 * 1024 * 1024),
+            system: MachineSystemInfo {
+                name: Some("Example OS".to_owned()),
+                version: Some("1".to_owned()),
+                long_version: Some("Example OS 1".to_owned()),
+                architecture: "x86_64".to_owned(),
+            },
+            has_dxcompiler_dll: true,
         }
     }
 
@@ -149,6 +168,22 @@ async fn supports_query_seeking_pause_and_shutdown() {
     assert_eq!(ready["data"]["state"], "idle");
     assert_eq!(ready["data"]["cpu_test"]["state"], "idle");
     assert_eq!(ready["data"]["gpu_test"]["state"], "idle");
+    assert_eq!(ready["data"]["machine"]["cpu"]["model"], "Example CPU");
+    assert_eq!(ready["data"]["machine"]["cpu"]["physical_cores"], 4);
+    assert_eq!(ready["data"]["machine"]["cpu"]["logical_cores"], 8);
+    assert_eq!(ready["data"]["machine"]["gpus"], json!(["Example GPU"]));
+    assert_eq!(
+        ready["data"]["machine"]["memory_total_bytes"],
+        16_u64 * 1024 * 1024 * 1024
+    );
+    assert_eq!(ready["data"]["machine"]["system"]["name"], "Example OS");
+    assert_eq!(ready["data"]["machine"]["system"]["version"], "1");
+    assert_eq!(
+        ready["data"]["machine"]["system"]["long_version"],
+        "Example OS 1"
+    );
+    assert_eq!(ready["data"]["machine"]["system"]["architecture"], "x86_64");
+    assert_eq!(ready["data"]["machine"]["has_dxcompiler_dll"], true);
     assert_eq!(ready["data"]["providers"]["sysinfo"]["available"], true);
     assert_eq!(ready["data"]["providers"]["nvml"]["available"], true);
     assert_eq!(ready["data"]["providers"]["cpu_power"]["available"], true);
@@ -221,7 +256,9 @@ async fn supports_query_seeking_pause_and_shutdown() {
     assert_eq!(start_response["result"]["state"], "seeking");
     assert_eq!(start_response["result"]["interval_ms"], 250);
     assert_eq!(next_json(&mut socket).await["data"]["state"], "seeking");
-    assert_eq!(next_json(&mut socket).await["event"], "info.snapshot");
+    let initial_snapshot = next_json(&mut socket).await;
+    assert_eq!(initial_snapshot["event"], "info.snapshot");
+    assert!(initial_snapshot["data"].get("machine").is_none());
 
     send(
         &mut socket,

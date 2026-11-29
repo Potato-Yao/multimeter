@@ -354,6 +354,7 @@ async fn serve_connection(
                 gpu_test: GpuTestStateData {
                     state: GpuTestState::Idle,
                 },
+                machine: query_service.machine_info(),
                 providers: query_service.capabilities(),
                 seeking: SeekingLimits::default(),
             },

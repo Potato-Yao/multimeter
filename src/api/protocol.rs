@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::cpu_test::CpuTestResult;
 use crate::gpu_burn::{GpuTestAdapter, GpuTestResult};
-use crate::model::InfoSection;
+use crate::model::{InfoSection, MachineInfo};
 
 pub const PROTOCOL_VERSION: u8 = 1;
 pub const DEFAULT_INTERVAL_MS: u64 = 1_000;
@@ -130,6 +130,7 @@ pub struct SessionReadyData {
     pub state: SessionState,
     pub cpu_test: CpuTestStateData,
     pub gpu_test: GpuTestStateData,
+    pub machine: MachineInfo,
     pub providers: ProviderCapabilities,
     pub seeking: SeekingLimits,
 }
