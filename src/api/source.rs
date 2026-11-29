@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::model::{HardwareSnapshot, InfoSection, InfoWarning};
+use crate::model::{HardwareSnapshot, InfoSection, InfoWarning, MachineInfo};
 
 use super::protocol::{ProviderCapabilities, ProviderStatus};
 
@@ -30,6 +30,11 @@ impl Error for ProviderError {}
 
 pub trait InfoSource: Send + Sync {
     fn capabilities(&self) -> ProviderCapabilities;
+
+    /// Returns static machine information collected when the source was probed.
+    fn machine_info(&self) -> MachineInfo {
+        MachineInfo::default()
+    }
 
     fn snapshot(&self, sections: &[InfoSection]) -> Result<HardwareSnapshot, ProviderError>;
 

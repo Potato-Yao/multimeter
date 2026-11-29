@@ -2,8 +2,8 @@ use std::sync::Mutex;
 
 use crate::api::{
     ComponentInfo, CpuInfo, DiskInfo, HardwareSnapshot, InfoSection, InfoSource, InfoWarning,
-    LoadAverage, MemoryInfo, NetworkInfo, ProcessInfo, ProviderCapabilities, ProviderError,
-    ProviderStatus, SwapInfo, SystemInfo,
+    LoadAverage, MachineCpuInfo, MachineInfo, MachineSystemInfo, MemoryInfo, NetworkInfo,
+    ProcessInfo, ProviderCapabilities, ProviderError, ProviderStatus, SwapInfo, SystemInfo,
 };
 
 use ::sysinfo::{
@@ -58,6 +58,17 @@ impl SysinfoInfoSource {
         self.status.clone()
     }
 
+    pub fn machine_info(&self) -> MachineInfo {
+        let Ok(collectors) = self.collectors.lock() else {
+            return MachineInfo::default();
+        };
+
+        match &*collectors {
+            CollectorState::Ready(collectors) => collectors.machine_info(),
+            CollectorState::Unavailable(_) => MachineInfo::default(),
+        }
+    }
+
     fn unavailable_warnings(&self, sections: &[InfoSection], message: &str) -> Vec<InfoWarning> {
         sections
             .iter()
@@ -93,6 +104,10 @@ impl InfoSource for SysinfoInfoSource {
             cpu_power: ProviderStatus::unavailable("CPU power is provided separately"),
             battery: ProviderStatus::unavailable("Battery is provided separately"),
         }
+    }
+
+    fn machine_info(&self) -> MachineInfo {
+        SysinfoInfoSource::machine_info(self)
     }
 
     fn snapshot(&self, sections: &[InfoSection]) -> Result<HardwareSnapshot, ProviderError> {
@@ -365,6 +380,35 @@ impl Collectors {
         output.sort_by(|left, right| left.label.cmp(&right.label));
         output
     }
+
+    fn machine_info(&self) -> MachineInfo {
+        let model =
+            self.system.cpus().first().and_then(|cpu| {
+                normalize_model(cpu.brand()).or_else(|| normalize_model(cpu.name()))
+            });
+
+        MachineInfo {
+            cpu: MachineCpuInfo {
+                model,
+                physical_cores: self.physical_cores,
+                logical_cores: (self.logical_cores > 0).then_some(self.logical_cores),
+            },
+            gpus: Vec::new(),
+            memory_total_bytes: Some(self.system.total_memory()).filter(|bytes| *bytes > 0),
+            system: MachineSystemInfo {
+                name: non_empty(System::name().unwrap_or_default()),
+                version: non_empty(System::os_version().unwrap_or_default()),
+                long_version: non_empty(System::long_os_version().unwrap_or_default()),
+                architecture: System::cpu_arch(),
+            },
+            has_dxcompiler_dll: false,
+        }
+    }
+}
+
+fn normalize_model(value: &str) -> Option<String> {
+    let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!normalized.is_empty()).then_some(normalized)
 }
 
 fn collect_platform() -> SystemInfo {
@@ -399,4 +443,18 @@ fn non_empty(value: String) -> Option<String> {
 
 fn non_empty_os_string(value: &std::ffi::OsStr) -> Option<String> {
     (!value.is_empty()).then(|| value.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_model;
+
+    #[test]
+    fn normalizes_cpu_model_whitespace() {
+        assert_eq!(
+            normalize_model("  Intel(R)   Core(TM)  Ultra 9 185H "),
+            Some("Intel(R) Core(TM) Ultra 9 185H".to_owned())
+        );
+        assert_eq!(normalize_model("   "), None);
+    }
 }

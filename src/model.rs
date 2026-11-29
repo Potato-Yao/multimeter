@@ -243,6 +243,38 @@ pub struct BatteryInfo {
     pub time_to_empty_seconds: Option<u64>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct MachineInfo {
+    pub cpu: MachineCpuInfo,
+    pub gpus: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub memory_total_bytes: Option<u64>,
+    pub system: MachineSystemInfo,
+    pub has_dxcompiler_dll: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct MachineCpuInfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub physical_cores: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logical_cores: Option<u32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct MachineSystemInfo {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub long_version: Option<String>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub architecture: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct InfoWarning {
     pub code: String,
@@ -291,8 +323,8 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        BatteryInfo, CpuInfo, DiskInfo, HardwareSnapshot, InfoSection, InfoWarning, ProcessInfo,
-        SystemInfo, normalize_sections,
+        BatteryInfo, CpuInfo, DiskInfo, HardwareSnapshot, InfoSection, InfoWarning, MachineCpuInfo,
+        MachineInfo, MachineSystemInfo, ProcessInfo, SystemInfo, normalize_sections,
     };
 
     #[test]
@@ -387,5 +419,54 @@ mod tests {
         assert_eq!(value["batteries"][0]["time_to_empty_seconds"], 11_640);
         assert!(value["batteries"][0].get("time_to_full_seconds").is_none());
         assert_eq!(value["warnings"][0]["section"], "components");
+    }
+
+    #[test]
+    fn serializes_static_machine_info() {
+        let machine = MachineInfo {
+            cpu: MachineCpuInfo {
+                model: Some("Intel(R) Core(TM) Ultra 9 185H".to_owned()),
+                physical_cores: Some(16),
+                logical_cores: Some(22),
+            },
+            gpus: vec!["NVIDIA GeForce RTX 4060 Laptop GPU".to_owned()],
+            memory_total_bytes: Some(33_016_619_008),
+            system: MachineSystemInfo {
+                name: Some("CachyOS Linux".to_owned()),
+                version: Some("rolling".to_owned()),
+                long_version: Some("Linux (CachyOS Linux)".to_owned()),
+                architecture: "x86_64".to_owned(),
+            },
+            has_dxcompiler_dll: false,
+        };
+
+        let value = serde_json::to_value(machine).expect("machine info should serialize");
+        assert_eq!(value["cpu"]["model"], "Intel(R) Core(TM) Ultra 9 185H");
+        assert_eq!(value["cpu"]["physical_cores"], 16);
+        assert_eq!(value["cpu"]["logical_cores"], 22);
+        assert_eq!(value["gpus"], json!(["NVIDIA GeForce RTX 4060 Laptop GPU"]));
+        assert_eq!(value["memory_total_bytes"], 33_016_619_008_u64);
+        assert_eq!(value["system"]["name"], "CachyOS Linux");
+        assert_eq!(value["system"]["version"], "rolling");
+        assert_eq!(value["system"]["long_version"], "Linux (CachyOS Linux)");
+        assert_eq!(value["system"]["architecture"], "x86_64");
+        assert_eq!(value["has_dxcompiler_dll"], false);
+    }
+
+    #[test]
+    fn omits_unavailable_machine_info_fields() {
+        let value = serde_json::to_value(MachineInfo::default())
+            .expect("empty machine info should serialize");
+
+        assert!(value["cpu"].get("model").is_none());
+        assert!(value["cpu"].get("physical_cores").is_none());
+        assert!(value["cpu"].get("logical_cores").is_none());
+        assert_eq!(value["gpus"], json!([]));
+        assert!(value.get("memory_total_bytes").is_none());
+        assert!(value["system"].get("name").is_none());
+        assert!(value["system"].get("version").is_none());
+        assert!(value["system"].get("long_version").is_none());
+        assert!(value["system"].get("architecture").is_none());
+        assert_eq!(value["has_dxcompiler_dll"], false);
     }
 }

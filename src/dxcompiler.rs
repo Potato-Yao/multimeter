@@ -9,7 +9,6 @@
 const DXC_DLL_NAME: &str = "dxcompiler.dll";
 
 #[cfg(windows)]
-#[allow(dead_code)] // consumed by the machine info probe added next
 pub(crate) fn has_dxcompiler_dll() -> bool {
     use std::env;
     use std::path::PathBuf;
@@ -36,7 +35,6 @@ pub(crate) fn has_dxcompiler_dll() -> bool {
 }
 
 #[cfg(not(windows))]
-#[allow(dead_code)] // consumed by the machine info probe added next
 pub(crate) fn has_dxcompiler_dll() -> bool {
     false
 }

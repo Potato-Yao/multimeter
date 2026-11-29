@@ -11,6 +11,7 @@ use nvml_wrapper::enum_wrappers::device::TemperatureSensor;
 pub(super) struct NvmlInfoSource {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     nvml: Option<Nvml>,
+    names: Vec<String>,
     status: ProviderStatus,
 }
 
@@ -22,14 +23,17 @@ impl NvmlInfoSource {
                 Ok(nvml) => match nvml.device_count() {
                     Ok(0) => Self {
                         nvml: None,
+                        names: Vec::new(),
                         status: ProviderStatus::unavailable("no NVIDIA GPU found"),
                     },
-                    Ok(_) => Self {
+                    Ok(count) => Self {
+                        names: device_names(&nvml, count),
                         nvml: Some(nvml),
                         status: ProviderStatus::available(),
                     },
                     Err(error) => Self {
                         nvml: None,
+                        names: Vec::new(),
                         status: ProviderStatus::unavailable(format!(
                             "failed to enumerate NVIDIA GPUs: {error}"
                         )),
@@ -37,6 +41,7 @@ impl NvmlInfoSource {
                 },
                 Err(error) => Self {
                     nvml: None,
+                    names: Vec::new(),
                     status: ProviderStatus::unavailable(init_error_message(error)),
                 },
             }
@@ -45,6 +50,7 @@ impl NvmlInfoSource {
         #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         {
             Self {
+                names: Vec::new(),
                 status: ProviderStatus::unavailable("NVML is only supported on Windows and Linux"),
             }
         }
@@ -52,6 +58,10 @@ impl NvmlInfoSource {
 
     pub(super) fn status(&self) -> ProviderStatus {
         self.status.clone()
+    }
+
+    pub(super) fn names(&self) -> &[String] {
+        &self.names
     }
 
     pub(super) fn gpus(&self) -> (Option<Vec<GpuInfo>>, Vec<InfoWarning>) {
@@ -146,6 +156,18 @@ impl NvmlInfoSource {
             vec![gpu_warning("provider_unavailable", message)],
         )
     }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn device_names(nvml: &Nvml, count: u32) -> Vec<String> {
+    (0..count)
+        .filter_map(|index| nvml.device_by_index(index).ok())
+        .filter_map(|device| device.name().ok())
+        .filter_map(|name| {
+            let name = name.trim();
+            (!name.is_empty()).then(|| name.to_owned())
+        })
+        .collect()
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]

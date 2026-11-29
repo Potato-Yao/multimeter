@@ -5,8 +5,8 @@ mod source;
 
 pub use crate::model::{
     BatteryInfo, ComponentInfo, CpuInfo, DiskInfo, GpuInfo, HardwareSnapshot, InfoSection,
-    InfoWarning, LoadAverage, MemoryInfo, NetworkInfo, PlatformInfo, ProcessInfo, SwapInfo,
-    SystemInfo, normalize_sections,
+    InfoWarning, LoadAverage, MachineCpuInfo, MachineInfo, MachineSystemInfo, MemoryInfo,
+    NetworkInfo, PlatformInfo, ProcessInfo, SwapInfo, SystemInfo, normalize_sections,
 };
 pub use protocol::{
     ApiErrorPayload, ClientMessage, CpuTestMetrics, CpuTestStartResult, CpuTestState,

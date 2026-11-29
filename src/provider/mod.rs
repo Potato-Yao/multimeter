@@ -5,7 +5,9 @@ mod sysinfo;
 
 use std::sync::Arc;
 
-use crate::api::{HardwareSnapshot, InfoSection, InfoSource, ProviderCapabilities, ProviderError};
+use crate::api::{
+    HardwareSnapshot, InfoSection, InfoSource, MachineInfo, ProviderCapabilities, ProviderError,
+};
 use crate::model::{GpuInfo, InfoWarning};
 
 use battery::BatteryInfoSource;
@@ -20,15 +22,23 @@ pub struct MultimeterInfoSource {
     cpu_power: CpuPowerSource,
     nvml: NvmlInfoSource,
     battery: BatteryInfoSource,
+    machine_info: MachineInfo,
 }
 
 impl MultimeterInfoSource {
     pub fn probe() -> Self {
+        let sysinfo = SysinfoInfoSource::probe();
+        let nvml = NvmlInfoSource::probe();
+        let mut machine_info = sysinfo.machine_info();
+        machine_info.gpus = nvml.names().to_vec();
+        machine_info.has_dxcompiler_dll = crate::dxcompiler::has_dxcompiler_dll();
+
         Self {
-            sysinfo: SysinfoInfoSource::probe(),
+            sysinfo,
             cpu_power: CpuPowerSource::probe(),
-            nvml: NvmlInfoSource::probe(),
+            nvml,
             battery: BatteryInfoSource::probe(),
+            machine_info,
         }
     }
 
@@ -45,6 +55,10 @@ impl InfoSource for MultimeterInfoSource {
             cpu_power: self.cpu_power.status(),
             battery: self.battery.status(),
         }
+    }
+
+    fn machine_info(&self) -> MachineInfo {
+        self.machine_info.clone()
     }
 
     fn snapshot(&self, sections: &[InfoSection]) -> Result<HardwareSnapshot, ProviderError> {
@@ -130,5 +144,23 @@ mod tests {
             source.snapshot(&[]).expect("empty snapshot should succeed"),
             HardwareSnapshot::default()
         );
+    }
+
+    #[test]
+    fn reports_static_machine_info() {
+        let source = MultimeterInfoSource::probe();
+        let machine = source.machine_info();
+
+        assert!(
+            machine.cpu.logical_cores.is_some_and(|cores| cores > 0),
+            "logical CPU count should be available"
+        );
+        assert!(
+            machine.memory_total_bytes.is_some_and(|bytes| bytes > 0),
+            "total memory should be available"
+        );
+        assert!(!machine.system.architecture.is_empty());
+        #[cfg(not(windows))]
+        assert!(!machine.has_dxcompiler_dll);
     }
 }
